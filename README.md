@@ -1,3 +1,16 @@
+---
+title: Debate Blitz
+emoji: ⚔️
+colorFrom: indigo
+colorTo: purple
+sdk: streamlit
+sdk_version: 1.32.0
+app_file: app.py
+pinned: false
+license: mit
+short_description: Battle a real AI in a 5-round structured debate scored by NLP models
+---
+
 # ⚔️ Debate Blitz — AI Argument Duel
 
 > **Battle a real AI in a 5-round structured debate.**
