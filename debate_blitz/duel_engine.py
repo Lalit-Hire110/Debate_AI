@@ -72,21 +72,41 @@ def build_rebuttal_prompt(
 
 def determine_round_winner(round_score: dict) -> Literal["user", "ai", "draw"]:
     """
-    Balanced winner determination.
-    User wins if: decent strength + not agreeing with AI + no strong fallacy.
-    AI wins only on clearly weak arguments.
-    Everything in between is a draw.
+    Decisive winner determination — draws only happen in a very narrow band.
+
+    Decision tree:
+    1. Entailment (user agreed with AI) → AI wins immediately.
+    2. Strong fallacy (>= 82%) → AI wins.
+    3. Score >= 55 + not entailment → User wins.
+    4. Score < 40 → AI wins.
+    5. Narrow band 40–54: use valid_prob as tiebreaker.
+       valid_prob >= 0.50 → User wins (slight edge to user).
+       valid_prob < 0.50  → AI wins.
+       Draw only if valid_prob is exactly 0.50 (extremely rare).
     """
     strength     = round_score.get("strength_score", 0)
     fallacy_conf = round_score.get("top_fallacy_score", 0)
     nli_label    = round_score.get("nli_label", "neutral")
+    valid_prob   = round_score.get("valid_probability", 0.5)
 
-    # User wins: reasonable strength, not supporting AI's side, no dominant fallacy
-    if strength >= 52 and nli_label != "entailment" and fallacy_conf < 0.80:
-        return "user"
-    # AI wins only on clearly weak arguments
-    elif strength < 38 or fallacy_conf >= 0.85 or nli_label == "entailment":
+    # Immediate AI win: user supported the AI's own position
+    if nli_label == "entailment":
         return "ai"
-    # Everything in between is a draw
-    else:
+
+    # Immediate AI win: argument riddled with a high-confidence fallacy
+    if fallacy_conf >= 0.82:
+        return "ai"
+
+    # Clear user win: strong score, relevant argument, no dominant fallacy
+    if strength >= 55 and fallacy_conf < 0.70:
+        return "user"
+
+    # Clear AI win: weak argument
+    if strength < 40:
+        return "ai"
+
+    # Narrow contested band (40–54): valid_prob is the tiebreaker
+    # Draw window is only when valid_prob is within 1% of 0.50 — extremely rare
+    if abs(valid_prob - 0.50) <= 0.01:
         return "draw"
+    return "user" if valid_prob >= 0.50 else "ai"

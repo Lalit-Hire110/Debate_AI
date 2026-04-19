@@ -71,13 +71,14 @@ def score_round(
     nli_score = nli_result.get("nli_score", 0.5)
 
     if nli_label == "contradiction":
-        nli_modifier = nli_score * 18.0   # Strong reward for direct rebuttal
+        nli_modifier = nli_score * 18.0    # Strong reward for direct rebuttal
     elif nli_label == "neutral":
-        nli_modifier = -3.0               # Small penalty, not devastating
+        # Neutral: use validity to decide direction — good arguments still score well
+        nli_modifier = (valid_prob - 0.5) * 8.0  # -4 to +4 based on validity
     elif nli_label == "entailment":
-        nli_modifier = -12.0              # You agreed with AI = bad
+        nli_modifier = -14.0               # Hard penalty — you agreed with the AI
     else:
-        nli_modifier = -3.0
+        nli_modifier = 0.0
 
     raw_score = base - fallacy_penalty + validity_bonus + connector_bonus + length_bonus + nli_modifier
     strength_score = max(0.0, min(100.0, raw_score))
@@ -120,7 +121,9 @@ def compute_duel_verdict(rounds: List[dict]) -> dict:
     elif ai_wins > user_wins:
         outcome = "defeat"
     else:
-        outcome = "draw"
+        # Tied on round wins — break by average score
+        # (draws counted as half-wins for each side, so avg score is the cleanest tiebreaker)
+        outcome = "victory" if avg_score >= 50.0 else "defeat"
 
     # Dramatic titles
     if outcome == "victory":
@@ -128,17 +131,21 @@ def compute_duel_verdict(rounds: List[dict]) -> dict:
             title = "🏆 FLAWLESS VICTORY — Undefeated Logician"
         elif user_wins >= 4:
             title = "⚔️ DOMINANT WIN — Master Debater"
-        else:
+        elif user_wins > ai_wins:
             title = "✅ NARROW VICTORY — Sharp Mind"
+        else:
+            title = "📊 POINTS VICTORY — Won on Strength"   # tied rounds, won on avg score
     elif outcome == "defeat":
         if ai_wins == total:
             title = "💀 TOTAL DEFEAT — The AI showed no mercy"
         elif ai_wins >= 4:
             title = "😤 HEAVY LOSS — Strong opposition today"
-        else:
+        elif ai_wins > user_wins:
             title = "😬 CLOSE DEFEAT — Almost had it"
+        else:
+            title = "📉 POINTS DEFEAT — Lost on Strength"   # tied rounds, lost on avg score
     else:
-        title = "🤝 DEADLOCK — Equally matched"
+        title = "🤝 DEADLOCK — Equally matched"             # only if avg_score == exactly 50.0
 
     return {
         "user_wins": user_wins,

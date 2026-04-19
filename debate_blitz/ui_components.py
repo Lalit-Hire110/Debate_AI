@@ -340,6 +340,11 @@ def render_final_verdict(verdict: dict, rounds: list) -> None:
               <div class="stat-name">Avg Strength</div>
             </div>
           </div>
+          {
+            f'<p style="color:rgba(200,195,255,0.5); font-size:0.82rem; margin-top:-16px; margin-bottom:8px;">'
+            f'Rounds tied — decided by average argument strength ({avg}/100)</p>'
+            if verdict.get("draws", 0) > 0 and user_wins == ai_wins else ""
+          }
         </div>
         """,
         unsafe_allow_html=True,
